@@ -1,3 +1,60 @@
+# Poπ · Seguridad y privacidad
+
+## Revisión del 21 de diciembre de 2026
+
+Base de esta entrega en GitHub y el ZIP local, `ca8e2ea`. El informe anterior queda al final como registro histórico. El estado de esta revisión corresponde a la copia de producción construida y probada localmente. La publicación se comprueba por separado.
+
+El proyecto ofrece cinco páginas públicas y una API de métricas. No administra cuentas, pagos, expedientes de estudiantes ni bases de datos. Los mensajes de WhatsApp se gestionan fuera del sitio. Los controles que dependen de la cuenta de Vercel, GitHub o Google quedan identificados abajo.
+
+### Los 20 controles
+
+| N.º | Control | Estado y evidencia |
+| --- | --- | --- |
+| 1 | Claves API | Sin credenciales privadas detectadas en el código revisado. Las variables NEXT_PUBLIC son públicas. El ejemplo de GA queda vacío. |
+| 2 | Secretos en Git | Sin coincidencias en la búsqueda por patrones en 15 commits locales. Se excluyen variables privadas, claves y archivos ZIP. Revisar por separado secretos y permisos en las cuentas remotas. |
+| 3 | Acceso a base de datos | No aplica. No hay conexiones a bases de datos. |
+| 4 | RLS | No aplica. No hay tablas ni filas de alumnos. |
+| 5 | Datos sensibles | El sitio no guarda datos académicos o contraseñas. El limitador usa una huella temporal de la IP en Vercel. La conservación de registros de infraestructura se revisa en Vercel. |
+| 6 | Autenticación del servidor | No hay sesiones ni operaciones privadas. La API pública valida origen, formato y contenido. Eso no acredita identidad. |
+| 7 | Permisos por registro | No hay registros de usuarios. La API no permite leer eventos. Revisar quién puede ver los logs en Vercel. |
+| 8 | Manipulación de campos | La API acepta esquemas cerrados y rechaza campos adicionales. |
+| 9 | Cookies de sesión | No aplica. La web no inicia sesiones. Las cookies opcionales de GA son distintas. |
+| 10 | Hash de contraseñas | No aplica. No se admiten contraseñas. |
+| 11 | Intentos de inicio | No aplica. No existe inicio de sesión. |
+| 12 | Bots y abuso | Parcial. Máximo de 30 solicitudes por cliente y 300 admitidas por instancia cada 60 segundos. Un cliente bloqueado ya no consume la cuota de los demás. Falta comprobar el firewall de Vercel. |
+| 13 | Consultas de BD | No aplica. No existe motor de consultas. |
+| 14 | Validación | POST JSON hasta 1.024 bytes, lectura de hasta 5 segundos, rutas conocidas, tipos, rangos, origen y dominio verificados. |
+| 15 | Escape de contenido | React presenta texto. El JSON-LD se serializa escapando el signo de apertura de HTML. La inicialización del tema solo permite claro u oscuro. |
+| 16 | Subidas | No se ofrecen. El optimizador de imágenes solo admite los dos activos locales previstos. |
+| 17 | Respuesta de API | Cuerpo vacío, códigos controlados, sin caché y sin lectura desde otros orígenes. |
+| 18 | Cabeceras | CSP, protección contra marcos, nosniff, aislamiento de ventanas, restricciones de permisos y de recursos de la API. Se mantiene la excepción inline de Next para conservar las páginas estáticas. |
+| 19 | HTTPS | Antes de esta publicación se observó redirección HTTP 308 a HTTPS y HSTS en popiclases.vercel.app. Se agrega upgrade-insecure-requests para producción en Vercel. |
+| 20 | Dependencias | npm audit inicial con 4 paquetes afectados. Actualizados Next a 16.5.3, sharp a 0.35.6, semver a 7.8.6 y source-map-js a 1.3.0. Auditoría final sin avisos conocidos. Configuración de Dependabot semanal, sin fusión automática. |
+
+### Privacidad y funcionamiento
+
+- La opción **Privacidad y métricas** del pie permite elegir y revocar. Por defecto no se envían eventos de uso ni se carga GA4. Los registros técnicos del alojamiento son independientes.
+- La preferencia local queda asociada al identificador de medición de esta versión. Agregar o cambiar GA4 requiere una nueva elección. La telemetría propia usa fetch sin cookies, sin parámetros de navegación, con el origen como referencia y sin seguir redirecciones.
+- Si se activa GA4, revisar en la propiedad los eventos automáticos y la medición mejorada, en particular los enlaces salientes. Las pruebas usan una etiqueta simulada sin entregar datos a Google.
+- El selector de tema sigue al dispositivo hasta que se elige un tema manualmente. El ajuste queda en localStorage de ese navegador. Funciona durante la visita incluso si no se permite guardar la selección.
+- Si cambia el dominio, actualizar NEXT_PUBLIC_SITE_URL en Vercel antes del nuevo build. La API de métricas solo acepta el dominio HTTPS configurado y las pruebas locales fuera de Vercel. En URLs de vista previa distintas se descartan los eventos.
+- La CSP conserva unsafe-inline en scripts y estilos por compatibilidad con la generación estática. No constituye una defensa completa frente a inyecciones. Sigue prohibido interpolar entradas de usuarios en scripts.
+- Los permisos para publicar testimonios, especialmente de menores, las licencias y los plazos de retención del proveedor requieren comprobación de la responsable. Esta revisión técnica no certifica cumplimiento legal.
+
+### Verificación y operación
+
+Usar Node.js 22 o 24 actualizado. Desde la raíz del proyecto ejecutar `npm ci`, `npm audit`, `npm run build`, `npm run check` y `npm test`. Para incluir la prueba HTTP iniciar `npx next start -H 127.0.0.1 -p 3100` y en otra terminal de PowerShell ejecutar `$env:SECURITY_TEST_URL="http://127.0.0.1:3100"` y luego `npm test`. Esa prueba solo admite localhost. Nunca dirigir pruebas de volumen al sitio público.
+
+Antes de dar el despliegue por terminado, comprobar el commit en producción, la cabecera Cross-Origin-Opener-Policy y los dos temas en las cinco rutas. Revisar en Vercel la regla de límite de solicitudes para POST a /api/analytics/ y cualquier coste antes de habilitarla. No limitar al visitante que lee las páginas. Revisar la retención de logs y los accesos del equipo.
+
+Documentación de referencia de [Next.js sobre CSP](https://nextjs.org/docs/app/guides/content-security-policy), [aviso de Next.js sobre ImageResponse](https://github.com/advisories/GHSA-vcvr-r3jv-pc5j) y [límites del firewall de Vercel](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting).
+
+---
+
+## Informe histórico de septiembre de 2026
+
+Las secciones que siguen describen una versión anterior. Para el estado actual se aplica la revisión de diciembre.
+
 # Auditoría de seguridad de Poπ
 
 Fecha: 9 de septiembre de 2026, Argentina (10 de septiembre UTC).

@@ -54,7 +54,6 @@ export default function OpenGraphImage() {
                         flexDirection: "column",
                         justifyContent: "space-between",
                         width: "72%",
-                        zIndex: 2,
                     }}
                 >
                     <div

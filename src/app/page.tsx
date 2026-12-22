@@ -25,9 +25,9 @@ export default function HomePage() {
                 <Testimonials />
                 <Faq />
                 <Contact />
+                <WhatsAppFloat />
             </main>
             <Footer />
-            <WhatsAppFloat />
         </>
     );
 }

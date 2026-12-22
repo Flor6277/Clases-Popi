@@ -15,12 +15,14 @@ export default function GoogleAnalytics() {
                         {`(function () {
 var path = window.location.pathname;
 if (!path.endsWith('/')) path += '/';
-if (!${serializeJson(ANALYTICS_PATHS)}.includes(path)) return;
+if (${serializeJson(ANALYTICS_PATHS)}.includes(path)) {
 window.dataLayer = window.dataLayer || [];
 window.gtag = function () { window.dataLayer.push(arguments); };
 window.gtag('js', new Date());
 window.gtag('config', ${serializeJson(gaId)}, {
     send_page_view: false,
+    cookie_domain: 'none',
+    cookie_flags: 'SameSite=Lax;Secure',
     page_location: ${serializeJson(SITE.url)} + path,
     page_referrer: '',
     allow_google_signals: false,
@@ -30,6 +32,7 @@ window.gtag('event', 'page_view', {
     page_location: ${serializeJson(SITE.url)} + path,
     page_referrer: ''
 });
+}
 })();`}
                     </Script>
                     <Script

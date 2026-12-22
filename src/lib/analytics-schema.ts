@@ -33,49 +33,23 @@ export function getAnalyticsPath(pathname: string): string | null {
 }
 
 export function parseAnalyticsPayload(input: unknown): AnalyticsPayload | null {
-    if (!input || typeof input !== "object" || Array.isArray(input)) {
-        return null;
-    }
-
-    const data = input as Record<string, unknown>;
-    if (
-        typeof data.pathname !== "string" ||
-        data.pathname.length > 100 ||
-        !ANALYTICS_PATHS.some((path) => path === data.pathname)
-    ) {
-        return null;
-    }
-
-    if (data.event === "whatsapp_click") {
-        if (
-            Object.keys(data).some((key) => !["event", "source", "pathname"].includes(key)) ||
-            typeof data.source !== "string" ||
-            data.source.length > 100 ||
-            !WHATSAPP_SOURCES.has(data.source)
-        ) {
-            return null;
+    let payload: AnalyticsPayload | null = null;
+    if (input && typeof input === "object" && !Array.isArray(input)) {
+        const { event, pathname, source, value, rating } = input as Record<string, unknown>;
+        const keys = Object.keys(input);
+        if (typeof pathname === "string" && ANALYTICS_PATHS.some((path) => path === pathname)) {
+            if (event === "whatsapp_click" &&
+                keys.length === 3 && keys.every((key) => ["event", "source", "pathname"].includes(key)) &&
+                typeof source === "string" && WHATSAPP_SOURCES.has(source)) {
+                payload = { event, source, pathname };
+            } else if ((event === "web_vital_cls" || event === "web_vital_inp" || event === "web_vital_lcp") &&
+                keys.length === 4 && keys.every((key) => ["event", "pathname", "value", "rating"].includes(key)) &&
+                typeof value === "number" && Number.isFinite(value) && value >= 0 &&
+                value <= (event === "web_vital_cls" ? 100 : 3_600_000) &&
+                (rating === "good" || rating === "needs-improvement" || rating === "poor")) {
+                payload = { event, pathname, value, rating };
+            }
         }
-        return { event: data.event, source: data.source, pathname: data.pathname };
     }
-
-    if (
-        (data.event !== "web_vital_cls" &&
-            data.event !== "web_vital_inp" &&
-            data.event !== "web_vital_lcp") ||
-        Object.keys(data).some((key) => !["event", "pathname", "value", "rating"].includes(key)) ||
-        typeof data.value !== "number" ||
-        !Number.isFinite(data.value) ||
-        data.value < 0 ||
-        data.value > (data.event === "web_vital_cls" ? 100 : 3_600_000) ||
-        (data.rating !== "good" && data.rating !== "needs-improvement" && data.rating !== "poor")
-    ) {
-        return null;
-    }
-
-    return {
-        event: data.event,
-        pathname: data.pathname,
-        value: data.value,
-        rating: data.rating,
-    };
+    return payload;
 }

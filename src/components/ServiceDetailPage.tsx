@@ -188,9 +188,9 @@ export default function ServiceDetailPage({ service }: ServiceDetailPageProps) {
                         </div>
                     </div>
                 </section>
+                <WhatsAppFloat />
             </main>
             <Footer />
-            <WhatsAppFloat />
 
             <script
                 type="application/ld+json"

@@ -21,9 +21,15 @@ const contentSecurityPolicy = [
     "form-action 'none'",
     "frame-src 'none'",
     "frame-ancestors 'none'",
+    "worker-src 'none'",
+    "manifest-src 'self'",
+    ...(process.env.VERCEL === "1" && !isDev ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
 const securityHeaders = [
+    { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+    { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
+    { key: "X-DNS-Prefetch-Control", value: "off" },
     {
         key: "Content-Security-Policy",
         value: contentSecurityPolicy,
@@ -38,7 +44,7 @@ const securityHeaders = [
     },
     {
         key: "Permissions-Policy",
-        value: "camera=(), microphone=(), geolocation=()",
+        value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=(), accelerometer=(), gyroscope=(), magnetometer=()",
     },
     {
         key: "X-Frame-Options",
@@ -67,6 +73,7 @@ const nextConfig: NextConfig = {
             {
                 source: "/api/:path*",
                 headers: [
+                    { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
                     { key: "Cache-Control", value: "no-store" },
                     { key: "X-Robots-Tag", value: "noindex, nofollow" },
                 ],

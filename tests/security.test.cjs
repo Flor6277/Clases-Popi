@@ -22,7 +22,10 @@ function createLoader(mocks = {}) {
     const cache = new Map();
     function load(relative) {
         const file = path.resolve(root, relative);
-        if (cache.has(file)) return cache.get(file).exports;
+        if (!cache.has(file)) compile(file);
+        return cache.get(file).exports;
+    }
+    function compile(file) {
         const module = { exports: {} };
         cache.set(file, module);
         const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
@@ -31,15 +34,15 @@ function createLoader(mocks = {}) {
         }).outputText;
         const nativeRequire = createRequire(file);
         const localRequire = (id) => {
-            if (Object.hasOwn(mocks, id)) return mocks[id];
-            if (id.startsWith("@/") || id.startsWith(".")) {
+            let result;
+            if (Object.hasOwn(mocks, id)) result = mocks[id];
+            else if (id.startsWith("@/") || id.startsWith(".")) {
                 const target = id.startsWith("@/") ? path.join(root, "src", id.slice(2)) : path.resolve(path.dirname(file), id);
-                return load(fs.existsSync(target + ".ts") ? target + ".ts" : target + ".tsx");
-            }
-            return nativeRequire(id);
+                result = load(fs.existsSync(target + ".ts") ? target + ".ts" : target + ".tsx");
+            } else result = nativeRequire(id);
+            return result;
         };
         vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename: file })(localRequire, module, module.exports);
-        return module.exports;
     }
     return load;
 }
@@ -205,35 +208,57 @@ test("JSON-LD cannot close a script element and still round-trips as JSON", () =
     assert.deepEqual(JSON.parse(serialized), input);
 });
 
-test("client: beacon uses JSON; failure falls back once; GA failure and rejected fetch are contained", async (t) => {
-    const beacons = [], fetches = [], gaCalls = [];
+test("client: opt-in, safe analytics, opt-out, storage unavailable and offline", async (t) => {
+    const fetches = [], gaCalls = [];
+    let permission = null;
+    replaceProperty(t, process.env, "NEXT_PUBLIC_GA_ID", "G-TEST123456");
     replaceProperty(t, globalThis, "window", {
-        location: { pathname: "/", href: `${origin}/?email=private@example.test#secret` },
+        localStorage: { getItem: () => permission },
+        location: { pathname: "/", href: origin + "/?email=private@example.test#secret" },
         gtag: (...args) => gaCalls.push(args),
     });
-    replaceProperty(t, globalThis, "navigator", { sendBeacon: (...args) => { beacons.push(args); return true; } });
-    t.mock.method(globalThis, "fetch", (...args) => { fetches.push(args); return Promise.reject(new Error("offline")); });
+    t.mock.method(globalThis, "fetch", (...args) => {
+        fetches.push(args);
+        return Promise.reject(new Error("offline"));
+    });
     const { sendAnalyticsEvent } = createLoader()("src/lib/analytics.ts");
     sendAnalyticsEvent(valid);
-    assert.equal(beacons[0][0], "/api/analytics/");
-    assert.equal(beacons[0][1].type, "application/json");
-    assert.deepEqual(JSON.parse(await beacons[0][1].text()), valid);
-    assert.equal(fetches.length, 0);
+    permission = "local";
+    sendAnalyticsEvent(valid);
+    assert.equal(fetches.length + gaCalls.length, 0);
+    permission = "G-TEST123456";
+    sendAnalyticsEvent(valid);
+    assert.equal(fetches[0][0], "/api/analytics/");
+    assert.equal(fetches[0][1].credentials, "omit");
+    assert.equal(fetches[0][1].referrerPolicy, "strict-origin");
+    assert.deepEqual(JSON.parse(fetches[0][1].body), valid);
     assert.ok(!JSON.stringify(gaCalls).includes("private@example.test"));
     assert.equal(gaCalls[0][2].page_referrer, "");
-    navigator.sendBeacon = () => false;
     window.gtag = () => { throw new Error("GA blocked"); };
     assert.doesNotThrow(() => sendAnalyticsEvent(valid));
-    await new Promise(setImmediate);
-    assert.equal(fetches.length, 1);
-    assert.equal(fetches[0][1].credentials, "omit");
-    navigator.sendBeacon = () => { throw new Error("beacon blocked"); };
-    assert.doesNotThrow(() => sendAnalyticsEvent(valid));
-    await new Promise(setImmediate);
-    assert.equal(fetches.length, 2);
     window.location.pathname = "/private@example.test/";
     sendAnalyticsEvent(valid);
+    window.location.pathname = "/";
+    permission = "off";
+    sendAnalyticsEvent(valid);
+    window.localStorage.getItem = () => { throw new Error("unavailable"); };
+    sendAnalyticsEvent(valid);
+    await new Promise(setImmediate);
     assert.equal(fetches.length, 2);
+});
+
+test("API: a matching but unknown Host and Origin pair is rejected", async () => {
+    const { POST } = createLoader()("src/app/api/analytics/route.ts");
+    const foreign = request(JSON.stringify(valid), {host:"foreign.example",origin:"https://foreign.example"});
+    assert.equal((await POST(foreign)).status, 403);
+});
+
+test("limiter: repeated blocked requests do not consume other clients' quota", (t) => {
+    replaceProperty(t, process.env, "VERCEL", "1");
+    const limit = createLoader()("src/lib/analytics-rate-limit.ts").createAnalyticsRateLimiter();
+    const client = new Headers({ "x-vercel-forwarded-for": "192.0.2.1" });
+    for (let i = 0; i < 350; i++) limit(client, 1000);
+    assert.equal(limit(new Headers({ "x-vercel-forwarded-for": "192.0.2.2" }), 1000), 0);
 });
 
 test("GA: absent/invalid IDs load nothing; configured init sends one sanitized page view", (t) => {

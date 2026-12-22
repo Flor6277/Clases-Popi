@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { FaWhatsapp } from "react-icons/fa";
 
+import ThemeToggle from "./ThemeToggle";
 import Brand from "./Brand";
 import WhatsAppLink from "./WhatsAppLink";
 import { NAV_ITEMS } from "@/config/site";
@@ -11,12 +12,26 @@ import { NAV_ITEMS } from "@/config/site";
 export default function Navbar() {
     const [open, setOpen] = useState(false);
 
+    const menuRef = useRef<HTMLButtonElement>(null);
+
     return (
-        <header className="site-header">
+        <header
+            className="site-header"
+            onKeyDown={(event) => {
+                if (event.key === "Escape" && open) {
+                    setOpen(false);
+                    menuRef.current?.focus();
+                }
+            }}
+            onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+            }}
+        >
             <div className="container nav-shell">
                 <a
                     className="brand-link"
                     href="/#inicio"
+                    onClick={() => setOpen(false)}
                     aria-label="Poπ - ir al inicio"
                 >
                     <Brand priority />
@@ -40,11 +55,12 @@ export default function Navbar() {
                 </WhatsAppLink>
 
                 <button
+                    ref={menuRef}
                     className="menu-button"
                     type="button"
                     aria-label={open ? "Cerrar menú" : "Abrir menú"}
                     aria-expanded={open}
-                    aria-controls="mobile-navigation"
+                    aria-controls={open ? "mobile-navigation" : undefined}
                     onClick={() => setOpen((value) => !value)}
                 >
                     {open ? (
@@ -53,6 +69,7 @@ export default function Navbar() {
                         <Menu size={24} aria-hidden="true" />
                     )}
                 </button>
+                <ThemeToggle />
             </div>
 
             {open && (
@@ -75,7 +92,7 @@ export default function Navbar() {
                         <WhatsAppLink
                             className="button button--primary"
                             source="navbar_mobile"
-                            onPointerDown={() => setOpen(false)}
+                            onNavigate={() => setOpen(false)}
                             aria-label="Consultar disponibilidad por WhatsApp"
                         >
                             <FaWhatsapp size={20} aria-hidden="true" />

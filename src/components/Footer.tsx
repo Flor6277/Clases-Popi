@@ -1,5 +1,6 @@
 import { Instagram, MapPin, MessageCircle, Star } from "lucide-react";
 
+import PrivacySettings from "./PrivacySettings";
 import Brand from "./Brand";
 import WhatsAppLink from "./WhatsAppLink";
 import { NAV_ITEMS, SITE } from "@/config/site";
@@ -48,7 +49,7 @@ export default function Footer() {
                     <WhatsAppLink
                         className="footer-whatsapp"
                         source="footer"
-                        aria-label="Escribirme por WhatsApp"
+                        aria-label="Escribime por WhatsApp"
                     >
                         <MessageCircle size={17} aria-hidden="true" />
                         Escribime por WhatsApp
@@ -85,6 +86,8 @@ export default function Footer() {
                     © {new Date().getFullYear()} Poπ. Todos los derechos
                     reservados
                 </span>
+
+                <PrivacySettings />
 
                 <span className="footer-credit">
                     Diseño y desarrollo ·{" "}

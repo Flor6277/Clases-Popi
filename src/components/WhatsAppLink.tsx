@@ -12,17 +12,20 @@ type WhatsAppLinkProps = Omit<
     children: ReactNode;
     source: string;
     message?: string;
+    onNavigate?: () => void;
 };
 
 export default function WhatsAppLink({
     children,
     source,
     message,
+    onNavigate,
     ...props
 }: WhatsAppLinkProps) {
     const href = getWhatsAppUrl(message);
 
     const handleClick = () => {
+        onNavigate?.();
         sendAnalyticsEvent({
             event: "whatsapp_click",
             source,

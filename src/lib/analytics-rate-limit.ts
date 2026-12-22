@@ -21,10 +21,6 @@ export function createAnalyticsRateLimiter() {
         }
 
         const retryAfter = Math.max(1, Math.ceil((windowEnds - now) / 1000));
-        if (total >= MAX_PER_INSTANCE) {
-            return retryAfter;
-        }
-        total += 1;
 
         // Vercel supplies/overwrites this header. Other deployments share a bucket
         // rather than trusting a client-provided X-Forwarded-For header.
@@ -35,11 +31,13 @@ export function createAnalyticsRateLimiter() {
             ? createHmac("sha256", salt).update(ip).digest("hex")
             : "shared";
         const count = clients.get(key) ?? 0;
-        if (count >= MAX_PER_CLIENT) {
-            return retryAfter;
+        const limited = total >= MAX_PER_INSTANCE || count >= MAX_PER_CLIENT;
+        // Un único cliente ya limitado no agota la cuota de los demás.
+        if (!limited) {
+            total += 1;
+            clients.set(key, count + 1);
         }
-        clients.set(key, count + 1);
-        return 0;
+        return limited ? retryAfter : 0;
     };
 }
 

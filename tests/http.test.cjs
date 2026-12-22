@@ -9,6 +9,8 @@ test("production HTTP: routes, SEO, assets, security headers and API abuse", { s
     assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname), "Security requests must stay on localhost");
     const get = (pathname, options = {}) => fetch(origin + pathname, { ...options, signal: AbortSignal.timeout(10000) });
     const checkHeaders = (response) => {
+        assert.equal(response.headers.get("cross-origin-opener-policy"), "same-origin");
+        assert.equal(response.headers.get("x-dns-prefetch-control"), "off");
         assert.equal(response.headers.get("x-content-type-options"), "nosniff");
         assert.equal(response.headers.get("x-frame-options"), "DENY");
         assert.equal(response.headers.get("referrer-policy"), "strict-origin");
@@ -23,6 +25,9 @@ test("production HTTP: routes, SEO, assets, security headers and API abuse", { s
         assert.equal(response.status, 200, route);
         checkHeaders(response);
         const html = await response.text();
+        assert.match(html, /class="theme-toggle"/);
+        assert.match(html, /class="privacy-link"/);
+        assert.ok(!html.includes('src="https://www.googletagmanager.com'));
         assert.match(html, /<html[^>]+lang="es-AR"/);
         assert.match(html, /rel="canonical"[^>]+href="https:\/\/popiclases\.vercel\.app\//);
         assert.ok(!html.includes("http://localhost"));
@@ -87,6 +92,7 @@ test("production HTTP: routes, SEO, assets, security headers and API abuse", { s
         assert.equal(await response.text(), "");
         assert.equal(response.headers.get("access-control-allow-origin"), null);
         assert.equal(response.headers.get("cache-control"), "no-store");
+        assert.equal(response.headers.get("cross-origin-resource-policy"), "same-origin");
         assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow");
         checkHeaders(response);
     }

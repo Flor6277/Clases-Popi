@@ -1,3 +1,4 @@
+import { metricsAllowed } from "./privacy";
 import { SITE } from "@/config/site";
 import { getAnalyticsPath, parseAnalyticsPayload, type AnalyticsPayload } from "./analytics-schema";
 
@@ -9,12 +10,14 @@ declare global {
 }
 
 export function sendAnalyticsEvent(payload: AnalyticsPayload) {
-    if (typeof window === "undefined") return;
+    if (metricsAllowed()) {
+        const pathname = getAnalyticsPath(window.location.pathname);
+        const event = parseAnalyticsPayload({ ...payload, pathname });
+        if (event) deliver(event);
+    }
+}
 
-    const pathname = getAnalyticsPath(window.location.pathname);
-    const event = parseAnalyticsPayload({ ...payload, pathname });
-    if (!event) return;
-
+function deliver(event: AnalyticsPayload) {
     const body = JSON.stringify(event);
     try {
         if (typeof window.gtag === "function") {
@@ -32,20 +35,13 @@ export function sendAnalyticsEvent(payload: AnalyticsPayload) {
     }
 
     try {
-        if (typeof navigator.sendBeacon === "function" &&
-            navigator.sendBeacon("/api/analytics/", new Blob([body], { type: "application/json" }))) {
-            return;
-        }
-    } catch {
-        // A browser may refuse to queue a beacon. Try a bounded fetch once.
-    }
-
-    try {
         void fetch("/api/analytics/", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body,
             credentials: "omit",
+            referrerPolicy: "strict-origin",
+            redirect: "error",
             keepalive: true,
             signal: AbortSignal.timeout(5000),
         }).catch(() => undefined);

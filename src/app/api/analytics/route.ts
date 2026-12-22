@@ -1,3 +1,4 @@
+import { SITE } from "@/config/site";
 import { NextResponse } from "next/server";
 import { limitAnalyticsRequest } from "@/lib/analytics-rate-limit";
 import { parseAnalyticsPayload } from "@/lib/analytics-schema";
@@ -27,12 +28,13 @@ async function readBody(request: Request): Promise<unknown> {
             (async () => {
                 const chunks: Uint8Array[] = [];
                 let size = 0;
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
+                let chunk = await reader.read();
+                while (!chunk.done) {
+                    const value = chunk.value;
                     size += value.byteLength;
                     if (size > MAX_BODY_BYTES) throw new BodyError(413);
                     chunks.push(value);
+                    chunk = await reader.read();
                 }
                 return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
             })(),
@@ -58,40 +60,48 @@ function respond(status: number, retryAfter?: number) {
     });
 }
 
+function isSameSiteRequest(request: Request) {
+    const url = new URL(request.url);
+    const host = request.headers.get("host") ?? url.host;
+    const origin = request.headers.get("origin");
+    const source = request.headers.get("sec-fetch-site");
+    const local = process.env.VERCEL !== "1" &&
+        /^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/.test(host);
+    // No se confía en X-Forwarded-Host ni en un Host arbitrario.
+    const allowed = local
+        ? origin === `${url.protocol}//${host}`
+        : origin === `https://${host}` && origin === SITE.url;
+    return allowed && (!source || source === "same-origin") && !url.search;
+}
+
+function isJson(headers: Headers) {
+    const type = headers.get("content-type") ?? "";
+    return /^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(type) &&
+        [null, "identity"].includes(headers.get("content-encoding"));
+}
+
 export async function POST(request: Request) {
-    try {
-        const retryAfter = limitAnalyticsRequest(request.headers);
-        if (retryAfter) return respond(429, retryAfter);
-
-        // Next may construct request.url with its internal listening hostname.
-        // Use the actual Host authority, never an untrusted X-Forwarded-Host.
-        const requestUrl = new URL(request.url);
-        const expectedOrigin = `${requestUrl.protocol}//${request.headers.get("host") ?? requestUrl.host}`;
-        // Browser-origin checks reduce cross-site submission, not automated forgery.
-        if (
-            request.headers.get("origin") !== expectedOrigin ||
-            (request.headers.has("sec-fetch-site") &&
-                request.headers.get("sec-fetch-site") !== "same-origin")
-        ) {
-            return respond(403);
+    const retryAfter = limitAnalyticsRequest(request.headers);
+    let status = 400;
+    if (retryAfter) {
+        status = 429;
+    } else if (!isSameSiteRequest(request)) {
+        status = 403;
+    } else if (!isJson(request.headers)) {
+        status = 415;
+    } else {
+        try {
+            const payload = parseAnalyticsPayload(await readBody(request));
+            if (payload) {
+                console.info("popi_analytics", {
+                    ...payload,
+                    timestamp: new Date().toISOString(),
+                });
+                status = 204;
+            }
+        } catch (error) {
+            if (error instanceof BodyError) status = error.status;
         }
-
-        if (
-            !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get("content-type") ?? "") ||
-            ![null, "identity"].includes(request.headers.get("content-encoding"))
-        ) {
-            return respond(415);
-        }
-
-        const payload = parseAnalyticsPayload(await readBody(request));
-        if (!payload) return respond(400);
-
-        console.info("popi_analytics", {
-            ...payload,
-            timestamp: new Date().toISOString(),
-        });
-        return respond(204);
-    } catch (error) {
-        return respond(error instanceof BodyError ? error.status : 400);
     }
+    return respond(status, retryAfter);
 }

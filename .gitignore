@@ -47,3 +47,12 @@ Thumbs.db
 *.tmp
 *.temp
 *.log
+
+# Paquetes, credenciales locales y copias de respaldo
+*.zip
+*.pem
+*.key
+*.p12
+*.pfx
+*.bak
+*.sql.gz

@@ -5,9 +5,8 @@ import "./globals.css";
 import "./hero-visual.css";
 import "./responsive-fixes.css";
 import "./service-detail.css";
+import "./theme.css";
 
-import { GoogleAnalytics } from "@next/third-parties/google";
-import WebVitals from "@/components/WebVitals";
 import { SITE } from "@/config/site";
 import { serializeJson } from "@/lib/serialize-json";
 
@@ -133,14 +132,18 @@ export default function RootLayout({
     };
 
     return (
-        <html lang="es-AR">
+        <html lang="es-AR" suppressHydrationWarning>
+            <head>
+                {/* Se ejecuta antes de pintar la página. Solo admite los dos temas conocidos. */}
+                <script dangerouslySetInnerHTML={{ __html: `(function(){
+var mode;
+try { mode = localStorage.getItem('popi-theme'); } catch {}
+document.documentElement.dataset.theme = mode === 'dark' || mode === 'light'
+    ? mode : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+})();` }} />
+            </head>
             <body className={`${comfortaa.className} ${comfortaa.variable}`}>
                 {children}
-                <WebVitals />
-                {process.env.NEXT_PUBLIC_GA_ID && (
-                    <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_ID} />
-                )}
-
                 <script
                     type="application/ld+json"
                     dangerouslySetInnerHTML={{
