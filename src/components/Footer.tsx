@@ -1,4 +1,5 @@
-import { Instagram, MapPin, MessageCircle, Star } from "lucide-react";
+import { MapPin, MessageCircle, Star } from "lucide-react";
+import { FaInstagram } from "react-icons/fa";
 
 import PrivacySettings from "./PrivacySettings";
 import Brand from "./Brand";
@@ -73,7 +74,7 @@ export default function Footer() {
                                 target="_blank"
                                 rel="noopener noreferrer"
                             >
-                                <Instagram size={16} aria-hidden="true" />
+                                <FaInstagram size={16} aria-hidden="true" />
                                 Instagram
                             </a>
                         ) : null}
