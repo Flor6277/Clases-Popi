@@ -59,6 +59,7 @@ const nextConfig: NextConfig = {
     images: {
         localPatterns: [
             { pathname: "/logo-popi.png", search: "" },
+            { pathname: "/logo-popi-dark.png", search: "" },
             { pathname: "/perfil.webp", search: "" },
         ],
         remotePatterns: [],

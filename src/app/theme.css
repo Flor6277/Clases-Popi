@@ -97,11 +97,20 @@ body :is(a, button, summary):focus-visible {
     border-color: var(--line);
 }
 [data-theme="dark"] .nav-mobile { background: var(--bg); }
-[data-theme="dark"] .site-header .brand {
-    background: #f5f8ff;
-    border-radius: 14px;
+/* Los dos logos comparten las medidas de .brand__logo. */
+.brand__logo--dark,
+[data-theme="dark"] .brand__logo--light {
+    display: none;
 }
-[data-theme="dark"] .site-header .brand__logo { height: 56px; }
+
+[data-theme="dark"] .brand__logo--dark {
+    display: block;
+}
+
+[data-theme="dark"] .footer-brand-surface {
+    background: transparent;
+    box-shadow: none;
+}
 [data-theme="dark"] .hero {
     background:
         radial-gradient(ellipse at 24% 30%, #21478155, transparent 56%),
@@ -138,7 +147,6 @@ body :is(a, button, summary):focus-visible {
 }
 [data-theme="dark"] .contact-card::before { color: #ffffff08; }
 @media (max-width: 920px) {
-    [data-theme="dark"] .site-header .brand__logo { height: 46px; }
     [data-theme="dark"] .hero .math-visual { opacity: .28; }
 }
 

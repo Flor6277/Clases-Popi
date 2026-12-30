@@ -47,19 +47,19 @@ test("production HTTP: routes, SEO, assets, security headers and API abuse", { s
     assert.ok(!sitemap.includes("/api/"));
     const robots = await (await get("/robots.txt")).text();
     assert.ok(robots.includes("https://popiclases.vercel.app/sitemap.xml"));
-    for (const pathname of ["/logo-popi.png", "/perfil.webp", "/favicon.ico", "/opengraph-image/"]) {
+    for (const pathname of ["/logo-popi.png", "/logo-popi-dark.png", "/perfil.webp", "/favicon.ico", "/opengraph-image/"]) {
         const response = await get(pathname);
         assert.equal(response.status, 200, pathname);
         assert.match(response.headers.get("content-type"), /^image\//);
     }
     for (const pathname of ["/.env", "/.env.production", "/.git/config", "/README.md", "/package.json", "/src/config/site.ts"]) assert.equal((await get(pathname)).status, 404, pathname);
 
-    for (const pathname of ["/logo-popi.png", "/perfil.webp"]) {
+    for (const pathname of ["/logo-popi.png", "/logo-popi-dark.png", "/perfil.webp"]) {
         const response = await get(`/_next/image?url=${encodeURIComponent(pathname)}&w=640&q=75`);
         assert.equal(response.status, 200, pathname);
         assert.match(response.headers.get("content-type"), /^image\//);
     }
-    for (const pathname of ["/api/analytics/", "/perfil.webp?extra=1", "https://example.com/photo.jpg", "http://127.0.0.1/private"]) assert.equal((await get(`/_next/image?url=${encodeURIComponent(pathname)}&w=640&q=75`)).status, 400);
+    for (const pathname of ["/api/analytics/", "/perfil.webp?extra=1", "/logo-popi-dark.png?extra=1", "https://example.com/photo.jpg", "http://127.0.0.1/private"]) assert.equal((await get(`/_next/image?url=${encodeURIComponent(pathname)}&w=640&q=75`)).status, 400);
 
     const api = "/api/analytics/";
     for (const method of ["GET", "HEAD", "PUT", "PATCH", "DELETE"]) {

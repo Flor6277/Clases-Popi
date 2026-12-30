@@ -307,7 +307,11 @@ test("CSP: production excludes eval and unconfigured third parties; dev supports
         assert.ok((await policy()).includes("https://www.googletagmanager.com"));
         process.env.NODE_ENV = "development";
         assert.ok((await policy()).includes("unsafe-eval"));
-        assert.equal(loadConfig().images.localPatterns.length, 2);
+        assert.deepEqual(loadConfig().images.localPatterns, [
+            { pathname: "/logo-popi.png", search: "" },
+            { pathname: "/logo-popi-dark.png", search: "" },
+            { pathname: "/perfil.webp", search: "" },
+        ]);
         assert.deepEqual(loadConfig().images.remotePatterns, []);
     })();
 });

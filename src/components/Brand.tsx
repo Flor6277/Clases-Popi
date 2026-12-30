@@ -6,14 +6,22 @@ type BrandProps = {
 
 export default function Brand({ priority = false }: BrandProps) {
     return (
-        <span className="brand" aria-label="Poπ">
+        <span className="brand">
             <Image
                 src="/logo-popi.png"
                 alt="Poπ"
                 width={240}
                 height={80}
-                className="brand__logo"
+                className="brand__logo brand__logo--light"
                 priority={priority}
+            />
+            <Image
+                src="/logo-popi-dark.png"
+                alt="Poπ"
+                width={240}
+                height={80}
+                className="brand__logo brand__logo--dark"
+                loading={priority ? "eager" : "lazy"}
             />
         </span>
     );

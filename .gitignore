@@ -56,3 +56,6 @@ Thumbs.db
 *.pfx
 *.bak
 *.sql.gz
+
+# Instrucciones para agentes de IA
+/AGENTS.md
